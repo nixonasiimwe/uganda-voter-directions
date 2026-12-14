@@ -521,7 +521,6 @@
               </svg>
               <span>Start</span>
             </button>
-            <button type="button" class="pill-btn" id="voiceBtn">Voice: Off</button>
             <button type="button" class="pill-btn" id="demoBtn">Demo</button>
           </div>
 
@@ -552,9 +551,7 @@
           route: null,
           isNavigating: false,
           isDemo: false,
-          voice: false,
           stepIdx: 0,
-          lastSpoken: -1,
         };
 
         const els = {
@@ -567,7 +564,6 @@
           summaryBar: document.getElementById("summaryBar"),
           navControls: document.getElementById("navControls"),
           startBtn: document.getElementById("startBtn"),
-          voiceBtn: document.getElementById("voiceBtn"),
           demoBtn: document.getElementById("demoBtn"),
           stepsList: document.getElementById("stepsList"),
           liveBanner: document.getElementById("liveBanner"),
@@ -830,43 +826,6 @@
           }
         }
 
-        function pickNaturalVoice() {
-          if (!("speechSynthesis" in window)) return null;
-          const voices = window.speechSynthesis.getVoices() || [];
-          const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
-          // Prefer smooth Neural/Natural/Online voices over older robotic offline voices
-          const preferred = [
-            "natural",
-            "aria online",
-            "jenny online",
-            "sonia online",
-            "libby online",
-            "google uk english female",
-            "google us english",
-            "samantha",
-            "karen",
-            "serena",
-          ];
-          for (const key of preferred) {
-            const found = enVoices.find((v) => v.name.toLowerCase().includes(key));
-            if (found) return found;
-          }
-          return enVoices[0] || null;
-        }
-
-        function speak(html) {
-          if (!state.voice || !("speechSynthesis" in window)) return;
-          try {
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, ""));
-            const v = pickNaturalVoice();
-            if (v) utter.voice = v;
-            utter.rate = 0.94;
-            utter.pitch = 0.98;
-            window.speechSynthesis.speak(utter);
-          } catch (_) {}
-        }
-
         function updatePosition(lat, lng, acc = 15) {
           if (!state.route) return;
           if (!trackerMarker) {
@@ -926,11 +885,6 @@
             if (active) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
 
-          if (state.lastSpoken !== state.stepIdx) {
-            state.lastSpoken = state.stepIdx;
-            speak(instr);
-          }
-
           if (distDest < 35 && state.isDemo) stopNav(false);
         }
 
@@ -951,7 +905,6 @@
             els.liveBanner.classList.add("hidden");
           }
           els.demoBtn.textContent = state.isDemo ? "Stop Demo" : "Demo";
-          els.voiceBtn.textContent = state.voice ? "Voice: On" : "Voice: Off";
         }
 
         function stopNav(clearDot = true) {
@@ -963,7 +916,6 @@
             clearInterval(demoTimer);
             demoTimer = null;
           }
-          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
           if (clearDot && trackerMarker) {
             map.removeLayer(trackerMarker);
             map.removeLayer(accuracyCircle);
@@ -1052,12 +1004,6 @@
           };
           tick();
           demoTimer = setInterval(tick, 650);
-        });
-
-        els.voiceBtn.addEventListener("click", () => {
-          state.voice = !state.voice;
-          if (!state.voice && "speechSynthesis" in window) window.speechSynthesis.cancel();
-          syncNavUI();
         });
 
         setTiles("streets");
