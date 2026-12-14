@@ -521,7 +521,7 @@
               </svg>
               <span>Start</span>
             </button>
-            <button type="button" class="pill-btn" id="voiceBtn">Voice: On</button>
+            <button type="button" class="pill-btn" id="voiceBtn">Voice: Off</button>
             <button type="button" class="pill-btn" id="demoBtn">Demo</button>
           </div>
 
@@ -552,7 +552,7 @@
           route: null,
           isNavigating: false,
           isDemo: false,
-          voice: true,
+          voice: false,
           stepIdx: 0,
           lastSpoken: -1,
         };
@@ -810,11 +810,29 @@
           }
         }
 
+        function pickFemaleVoice() {
+          if (!("speechSynthesis" in window)) return null;
+          const voices = window.speechSynthesis.getVoices() || [];
+          const preferred = ["aria", "jenny", "zira", "samantha", "victoria", "karen", "female", "google uk english female"];
+          for (const key of preferred) {
+            const found = voices.find(
+              (v) => v.lang && v.lang.toLowerCase().startsWith("en") && v.name.toLowerCase().includes(key)
+            );
+            if (found) return found;
+          }
+          return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
+        }
+
         function speak(html) {
           if (!state.voice || !("speechSynthesis" in window)) return;
           try {
             window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, "")));
+            const utter = new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, ""));
+            const v = pickFemaleVoice();
+            if (v) utter.voice = v;
+            utter.rate = 1.02;
+            utter.pitch = 1.05;
+            window.speechSynthesis.speak(utter);
           } catch (_) {}
         }
 
