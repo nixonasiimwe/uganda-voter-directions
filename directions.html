@@ -521,6 +521,7 @@
               </svg>
               <span>Start</span>
             </button>
+            <button type="button" class="pill-btn" id="voiceBtn">Voice: On</button>
             <button type="button" class="pill-btn" id="demoBtn">Demo</button>
           </div>
 
@@ -551,7 +552,9 @@
           route: null,
           isNavigating: false,
           isDemo: false,
+          voice: true,
           stepIdx: 0,
+          lastSpoken: -1,
         };
 
         const els = {
@@ -564,6 +567,7 @@
           summaryBar: document.getElementById("summaryBar"),
           navControls: document.getElementById("navControls"),
           startBtn: document.getElementById("startBtn"),
+          voiceBtn: document.getElementById("voiceBtn"),
           demoBtn: document.getElementById("demoBtn"),
           stepsList: document.getElementById("stepsList"),
           liveBanner: document.getElementById("liveBanner"),
@@ -826,6 +830,67 @@
           }
         }
 
+        let cachedVoices = [];
+        function refreshVoices() {
+          if ("speechSynthesis" in window) {
+            const list = window.speechSynthesis.getVoices();
+            if (list && list.length) cachedVoices = list;
+          }
+        }
+        refreshVoices();
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.onvoiceschanged = refreshVoices;
+        }
+
+        function pickSoftVoice() {
+          refreshVoices();
+          const en = cachedVoices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
+          if (!en.length) return null;
+
+          // Prioritize soft Neural / Natural / Cloud voices (Siri / Google Maps quality)
+          const softOrder = [
+            "ava online (natural)",
+            "aria online (natural)",
+            "jenny online (natural)",
+            "sonia online (natural)",
+            "emma online (natural)",
+            "libby online (natural)",
+            "google uk english female",
+            "google us english",
+            "samantha",
+            "moira",
+            "karen",
+            "serena",
+            "natural",
+            "online",
+          ];
+          for (const key of softOrder) {
+            const match = en.find((v) => v.name.toLowerCase().includes(key));
+            if (match) return match;
+          }
+          // Avoid harsh Windows David/Mark if another voice exists
+          return (
+            en.find((v) => !/david|mark|george|hazel/i.test(v.name)) ||
+            en[0]
+          );
+        }
+
+        function speak(html) {
+          if (!state.voice || !("speechSynthesis" in window)) return;
+          try {
+            window.speechSynthesis.cancel();
+            const cleanText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+            const utter = new SpeechSynthesisUtterance(cleanText);
+            const v = pickSoftVoice();
+            if (v) utter.voice = v;
+            utter.lang = (v && v.lang) || "en-GB";
+            utter.rate = 0.92;
+            utter.pitch = 1.0;
+            utter.volume = 0.88;
+            window.speechSynthesis.speak(utter);
+          } catch (_) {}
+        }
+
         function updatePosition(lat, lng, acc = 15) {
           if (!state.route) return;
           if (!trackerMarker) {
@@ -885,6 +950,11 @@
             if (active) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
 
+          if (state.lastSpoken !== state.stepIdx) {
+            state.lastSpoken = state.stepIdx;
+            speak(instr);
+          }
+
           if (distDest < 35 && state.isDemo) stopNav(false);
         }
 
@@ -905,6 +975,7 @@
             els.liveBanner.classList.add("hidden");
           }
           els.demoBtn.textContent = state.isDemo ? "Stop Demo" : "Demo";
+          els.voiceBtn.textContent = state.voice ? "Voice: On" : "Voice: Off";
         }
 
         function stopNav(clearDot = true) {
@@ -916,6 +987,7 @@
             clearInterval(demoTimer);
             demoTimer = null;
           }
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
           if (clearDot && trackerMarker) {
             map.removeLayer(trackerMarker);
             map.removeLayer(accuracyCircle);
@@ -1004,6 +1076,12 @@
           };
           tick();
           demoTimer = setInterval(tick, 650);
+        });
+
+        els.voiceBtn.addEventListener("click", () => {
+          state.voice = !state.voice;
+          if (!state.voice && "speechSynthesis" in window) window.speechSynthesis.cancel();
+          syncNavUI();
         });
 
         setTiles("streets");
