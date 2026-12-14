@@ -727,15 +727,35 @@
           setStatus("Calculating route...");
           try {
             const origin = await resolveOrigin(originText);
-            const profile = state.mode === "foot" ? "foot" : "driving";
-            const resp = await fetch(
-              `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
-            );
-            if (!resp.ok) throw new Error("Routing service unavailable.");
-            const json = await resp.json();
+            const isWalk = state.mode === "foot";
+            const coordsPath = `${origin.lng},${origin.lat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`;
+
+            // Use dedicated car & foot routing engines (public project-osrm.org only runs car speed)
+            const primaryUrl = isWalk
+              ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${coordsPath}`
+              : `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordsPath}`;
+            const fallbackUrl = `https://router.project-osrm.org/route/v1/driving/${coordsPath}`;
+
+            let json = null;
+            let usedFallback = false;
+            try {
+              const r1 = await fetch(primaryUrl);
+              if (r1.ok) json = await r1.json();
+            } catch (_) {}
+
+            if (!json || !json.routes || !json.routes.length) {
+              usedFallback = true;
+              const r2 = await fetch(fallbackUrl);
+              if (!r2.ok) throw new Error("Routing service unavailable.");
+              json = await r2.json();
+            }
+
             if (!json.routes || !json.routes.length) throw new Error("No road route found.");
 
             const rt = json.routes[0];
+            // Ensure realistic walking duration even if fallback car server was used (~4.8 km/h = 1.33 m/s)
+            const effectiveDuration =
+              isWalk && usedFallback ? Math.round(rt.distance / 1.33) : rt.duration;
             routeLayer.clearLayers();
 
             L.geoJSON(rt.geometry, {
@@ -772,14 +792,14 @@
               lat,
               lng,
             }));
-            state.route = { steps, coords, distance: rt.distance, duration: rt.duration };
+            state.route = { steps, coords, distance: rt.distance, duration: effectiveDuration };
             state.stepIdx = 0;
             state.lastSpoken = -1;
 
-            const modeName = profile === "foot" ? "Walking" : "Driving";
+            const modeName = isWalk ? "Walking" : "Driving";
             els.summaryBar.innerHTML = `
               <div class="metrics-row">
-                <span class="metric-pill metric-time">${formatTime(rt.duration)} (${modeName})</span>
+                <span class="metric-pill metric-time">${formatTime(effectiveDuration)} (${modeName})</span>
                 <span class="metric-pill metric-dist">${formatDist(rt.distance)}</span>
               </div>
             `;
@@ -810,17 +830,28 @@
           }
         }
 
-        function pickFemaleVoice() {
+        function pickNaturalVoice() {
           if (!("speechSynthesis" in window)) return null;
           const voices = window.speechSynthesis.getVoices() || [];
-          const preferred = ["aria", "jenny", "zira", "samantha", "victoria", "karen", "female", "google uk english female"];
+          const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
+          // Prefer smooth Neural/Natural/Online voices over older robotic offline voices
+          const preferred = [
+            "natural",
+            "aria online",
+            "jenny online",
+            "sonia online",
+            "libby online",
+            "google uk english female",
+            "google us english",
+            "samantha",
+            "karen",
+            "serena",
+          ];
           for (const key of preferred) {
-            const found = voices.find(
-              (v) => v.lang && v.lang.toLowerCase().startsWith("en") && v.name.toLowerCase().includes(key)
-            );
+            const found = enVoices.find((v) => v.name.toLowerCase().includes(key));
             if (found) return found;
           }
-          return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
+          return enVoices[0] || null;
         }
 
         function speak(html) {
@@ -828,10 +859,10 @@
           try {
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, ""));
-            const v = pickFemaleVoice();
+            const v = pickNaturalVoice();
             if (v) utter.voice = v;
-            utter.rate = 1.02;
-            utter.pitch = 1.05;
+            utter.rate = 0.94;
+            utter.pitch = 0.98;
             window.speechSynthesis.speak(utter);
           } catch (_) {}
         }
