@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
     <link
@@ -18,23 +18,21 @@
     />
     <style>
       :root {
-        --bg-canvas: #0c0d10;
-        --bg-surface: #14161b;
-        --bg-elevated: #1b1e25;
-        --bg-hover: #232731;
+        --bg-canvas: #0f1115;
+        --bg-surface: #15171c;
+        --bg-elevated: #1c1f26;
+        --bg-hover: #252932;
         --bg-input: #101216;
-        --border-subtle: rgba(255, 255, 255, 0.08);
-        --border-strong: rgba(255, 255, 255, 0.14);
-        --border-accent: rgba(245, 197, 66, 0.45);
-        --text-primary: #f3f4f6;
-        --text-secondary: #a1a7b5;
-        --text-muted: #6f7686;
+        --divider: rgba(255, 255, 255, 0.05);
+        --text-primary: #f2f3f5;
+        --text-secondary: #9fa5b2;
+        --text-muted: #6e7584;
         --accent-gold: #f5c542;
         --accent-gold-soft: rgba(245, 197, 66, 0.14);
         --accent-emerald: #34d399;
         --accent-emerald-soft: rgba(52, 211, 153, 0.14);
-        --radius-xl: 20px;
-        --radius-md: 14px;
+        --radius-xl: 18px;
+        --radius-md: 12px;
         --radius-pill: 9999px;
       }
 
@@ -51,7 +49,7 @@
         height: 100%;
         background: var(--bg-surface);
         color: var(--text-primary);
-        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: "Avenir Next", "Avenir", "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         -webkit-font-smoothing: antialiased;
         overflow: hidden;
       }
@@ -67,7 +65,7 @@
         background: var(--bg-surface);
       }
 
-      /* Top Toolbar */
+      /* Top Toolbar — clean borderless tonal surfaces */
       .toolbar {
         display: flex;
         align-items: center;
@@ -76,7 +74,7 @@
         flex-wrap: wrap;
         padding: 10px 14px;
         background: var(--bg-elevated);
-        border-bottom: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--divider);
         flex-shrink: 0;
       }
 
@@ -91,18 +89,19 @@
       .pill-input {
         flex: 1;
         min-width: 0;
-        padding: 8px 14px;
+        padding: 9px 15px;
         border-radius: var(--radius-pill);
         background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
+        border: none;
         color: var(--text-primary);
         font-family: inherit;
-        font-size: 0.8rem;
+        font-size: 0.82rem;
         outline: none;
+        transition: background 150ms ease;
       }
 
       .pill-input:focus {
-        border-color: var(--accent-gold);
+        background: #0b0d10;
       }
 
       .pill-input::placeholder {
@@ -114,17 +113,17 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 8px 13px;
+        padding: 9px 14px;
         border-radius: var(--radius-pill);
-        border: 1px solid var(--border-strong);
-        background: var(--bg-surface);
+        border: none;
+        background: var(--bg-hover);
         color: var(--text-primary);
         font-family: inherit;
-        font-size: 0.78rem;
+        font-size: 0.79rem;
         font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
-        transition: all 160ms ease;
+        transition: background 150ms ease, transform 150ms ease;
       }
 
       .pill-btn svg {
@@ -133,13 +132,12 @@
       }
 
       .pill-btn:hover {
-        background: var(--bg-hover);
+        background: #2f3440;
       }
 
       .pill-btn-primary {
         background: var(--accent-gold);
         color: #111216;
-        border-color: transparent;
         font-weight: 700;
       }
 
@@ -151,7 +149,6 @@
         flex: 1;
         background: var(--accent-emerald);
         color: #0b1411;
-        border-color: transparent;
         font-weight: 700;
       }
 
@@ -163,7 +160,6 @@
         flex: 1;
         background: #ef4444;
         color: #ffffff;
-        border-color: transparent;
         font-weight: 700;
       }
 
@@ -183,24 +179,25 @@
         padding: 3px;
         border-radius: var(--radius-pill);
         background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
+        border: none;
       }
 
       .seg-pill {
-        padding: 5px 11px;
+        padding: 6px 12px;
         border-radius: var(--radius-pill);
         border: none;
         background: transparent;
         color: var(--text-secondary);
         font-family: inherit;
-        font-size: 0.73rem;
+        font-size: 0.74rem;
         font-weight: 600;
         cursor: pointer;
+        transition: background 150ms ease, color 150ms ease;
       }
 
       .seg-pill.active {
         background: var(--bg-hover);
-        color: var(--accent-gold);
+        color: var(--text-primary);
       }
 
       /* Main Split: Map + Steps */
@@ -235,13 +232,14 @@
         left: 50%;
         transform: translateX(-50%);
         z-index: 700;
-        padding: 7px 15px;
+        padding: 8px 16px;
         border-radius: var(--radius-pill);
-        background: rgba(20, 22, 27, 0.95);
-        border: 1px solid var(--border-accent);
-        color: var(--accent-gold);
-        font-size: 0.76rem;
+        background: rgba(21, 23, 28, 0.96);
+        border: none;
+        color: var(--text-primary);
+        font-size: 0.77rem;
         font-weight: 600;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       }
 
       /* Live Next-Turn Navigation Banner */
@@ -254,11 +252,11 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 10px 14px;
+        padding: 11px 14px;
         border-radius: var(--radius-xl);
-        background: rgba(16, 18, 22, 0.95);
-        border: 1px solid var(--border-accent);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+        background: rgba(21, 23, 28, 0.96);
+        border: none;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
       }
 
       .live-nav-icon {
@@ -267,7 +265,7 @@
         border-radius: var(--radius-pill);
         background: var(--accent-emerald-soft);
         color: var(--accent-emerald);
-        border: 1px solid rgba(52, 211, 153, 0.35);
+        border: none;
         display: grid;
         place-items: center;
         flex-shrink: 0;
@@ -284,7 +282,7 @@
       }
 
       .live-nav-instruction {
-        font-size: 0.85rem;
+        font-size: 0.86rem;
         font-weight: 700;
         white-space: nowrap;
         overflow: hidden;
@@ -292,7 +290,7 @@
       }
 
       .live-nav-sub {
-        font-size: 0.72rem;
+        font-size: 0.73rem;
         color: var(--text-secondary);
         margin-top: 2px;
       }
@@ -313,19 +311,19 @@
         display: flex;
         flex-direction: column;
         background: var(--bg-surface);
-        border-left: 1px solid var(--border-subtle);
+        border-left: 1px solid var(--divider);
         min-height: 0;
         overflow: hidden;
       }
 
       .summary-bar {
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--border-subtle);
+        padding: 13px 14px;
+        border-bottom: 1px solid var(--divider);
         background: var(--bg-elevated);
       }
 
       .summary-placeholder {
-        font-size: 0.77rem;
+        font-size: 0.78rem;
         line-height: 1.5;
         color: var(--text-secondary);
       }
@@ -341,31 +339,30 @@
       }
 
       .metric-pill {
-        padding: 5px 11px;
+        padding: 5px 12px;
         border-radius: var(--radius-pill);
-        font-size: 0.75rem;
+        font-size: 0.76rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
+        border: none;
       }
 
       .metric-time {
         background: var(--accent-gold-soft);
         color: var(--accent-gold);
-        border: 1px solid var(--border-accent);
       }
 
       .metric-dist {
         background: var(--accent-emerald-soft);
         color: var(--accent-emerald);
-        border: 1px solid rgba(52, 211, 153, 0.35);
       }
 
       .nav-controls {
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 9px 12px;
-        border-bottom: 1px solid var(--border-subtle);
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--divider);
         background: var(--bg-surface);
       }
 
@@ -385,37 +382,36 @@
       }
 
       .steps-list::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.12);
         border-radius: var(--radius-pill);
       }
 
       .step-item {
         display: flex;
-        gap: 9px;
+        gap: 10px;
         align-items: flex-start;
-        padding: 9px 11px;
+        padding: 10px 12px;
         border-radius: var(--radius-md);
         background: var(--bg-elevated);
-        border: 1px solid var(--border-subtle);
-        font-size: 0.75rem;
+        border: none;
+        font-size: 0.77rem;
         line-height: 1.4;
       }
 
       .step-item.active-step {
-        border-color: var(--accent-gold);
-        background: rgba(245, 197, 66, 0.12);
+        background: #272b35;
       }
 
       .step-num {
-        width: 21px;
-        height: 21px;
+        width: 22px;
+        height: 22px;
         border-radius: var(--radius-pill);
         background: var(--bg-input);
-        border: 1px solid var(--border-strong);
+        border: none;
         color: var(--accent-gold);
         display: grid;
         place-items: center;
-        font-size: 0.68rem;
+        font-size: 0.69rem;
         font-weight: 700;
         flex-shrink: 0;
       }
@@ -427,19 +423,20 @@
       }
 
       .step-dist {
-        font-size: 0.68rem;
+        font-size: 0.69rem;
         color: var(--text-muted);
       }
 
       .leaflet-popup-content-wrapper {
-        background: #171a21 !important;
-        color: #f3f4f6 !important;
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #191c22 !important;
+        color: #f2f3f5 !important;
+        border: none;
         border-radius: 14px !important;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important;
       }
 
       .leaflet-popup-tip {
-        background: #171a21 !important;
+        background: #191c22 !important;
       }
 
       @media (max-width: 720px) {
