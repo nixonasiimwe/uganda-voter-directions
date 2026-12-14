@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Polling Station Directions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <style>
+      :root {
+        --bg-canvas: #0c0d10;
+        --bg-surface: #14161b;
+        --bg-elevated: #1b1e25;
+        --bg-hover: #232731;
+        --bg-input: #101216;
+        --border-subtle: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.14);
+        --border-accent: rgba(245, 197, 66, 0.45);
+        --text-primary: #f3f4f6;
+        --text-secondary: #a1a7b5;
+        --text-muted: #6f7686;
+        --accent-gold: #f5c542;
+        --accent-gold-soft: rgba(245, 197, 66, 0.14);
+        --accent-emerald: #34d399;
+        --accent-emerald-soft: rgba(52, 211, 153, 0.14);
+        --radius-xl: 20px;
+        --radius-md: 14px;
+        --radius-pill: 9999px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        background: var(--bg-surface);
+      }
+
+      /* Top Toolbar */
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        background: var(--bg-elevated);
+        border-bottom: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .origin-group {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1;
+        min-width: 240px;
+      }
+
+      .pill-input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 14px;
+        border-radius: var(--radius-pill);
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.8rem;
+        outline: none;
+      }
+
+      .pill-input:focus {
+        border-color: var(--accent-gold);
+      }
+
+      .pill-input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .pill-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 13px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 160ms ease;
+      }
+
+      .pill-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .pill-btn:hover {
+        background: var(--bg-hover);
+      }
+
+      .pill-btn-primary {
+        background: var(--accent-gold);
+        color: #111216;
+        border-color: transparent;
+        font-weight: 700;
+      }
+
+      .pill-btn-primary:hover {
+        background: #ffd159;
+      }
+
+      .pill-btn-start {
+        flex: 1;
+        background: var(--accent-emerald);
+        color: #0b1411;
+        border-color: transparent;
+        font-weight: 700;
+      }
+
+      .pill-btn-start:hover {
+        background: #4ade80;
+      }
+
+      .pill-btn-stop {
+        flex: 1;
+        background: #ef4444;
+        color: #ffffff;
+        border-color: transparent;
+        font-weight: 700;
+      }
+
+      .pill-btn-stop:hover {
+        background: #f87171;
+      }
+
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .segmented-pills {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: var(--radius-pill);
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+      }
+
+      .seg-pill {
+        padding: 5px 11px;
+        border-radius: var(--radius-pill);
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.73rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .seg-pill.active {
+        background: var(--bg-hover);
+        color: var(--accent-gold);
+      }
+
+      /* Main Split: Map + Steps */
+      .route-body {
+        display: grid;
+        grid-template-columns: 1fr 290px;
+        flex: 1;
+        min-height: 0;
+        background: #0d0f14;
+      }
+
+      .map-wrap {
+        position: relative;
+        height: 100%;
+        min-height: 0;
+      }
+
+      #map {
+        width: 100%;
+        height: 100%;
+        background: #0f1116;
+      }
+
+      /* Hide default attribution bar to keep the embed clean & unbranded */
+      .leaflet-control-attribution {
+        display: none !important;
+      }
+
+      .status-pill {
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 700;
+        padding: 7px 15px;
+        border-radius: var(--radius-pill);
+        background: rgba(20, 22, 27, 0.95);
+        border: 1px solid var(--border-accent);
+        color: var(--accent-gold);
+        font-size: 0.76rem;
+        font-weight: 600;
+      }
+
+      /* Live Next-Turn Navigation Banner */
+      .live-nav-banner {
+        position: absolute;
+        top: 12px;
+        left: 52px;
+        right: 12px;
+        z-index: 750;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: var(--radius-xl);
+        background: rgba(16, 18, 22, 0.95);
+        border: 1px solid var(--border-accent);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      }
+
+      .live-nav-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: var(--radius-pill);
+        background: var(--accent-emerald-soft);
+        color: var(--accent-emerald);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+
+      .live-nav-icon svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .live-nav-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .live-nav-instruction {
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .live-nav-sub {
+        font-size: 0.72rem;
+        color: var(--text-secondary);
+        margin-top: 2px;
+      }
+
+      .live-nav-badge {
+        padding: 5px 11px;
+        border-radius: var(--radius-pill);
+        background: var(--accent-gold);
+        color: #111216;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Right Steps Sidebar */
+      .steps-panel {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-surface);
+        border-left: 1px solid var(--border-subtle);
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .summary-bar {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--bg-elevated);
+      }
+
+      .summary-placeholder {
+        font-size: 0.77rem;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .summary-placeholder strong {
+        color: var(--text-primary);
+      }
+
+      .metrics-row {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+
+      .metric-pill {
+        padding: 5px 11px;
+        border-radius: var(--radius-pill);
+        font-size: 0.75rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metric-time {
+        background: var(--accent-gold-soft);
+        color: var(--accent-gold);
+        border: 1px solid var(--border-accent);
+      }
+
+      .metric-dist {
+        background: var(--accent-emerald-soft);
+        color: var(--accent-emerald);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+      }
+
+      .nav-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+      }
+
+      .steps-list {
+        list-style: none;
+        margin: 0;
+        padding: 10px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        flex: 1;
+      }
+
+      .steps-list::-webkit-scrollbar {
+        width: 5px;
+      }
+
+      .steps-list::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: var(--radius-pill);
+      }
+
+      .step-item {
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+        padding: 9px 11px;
+        border-radius: var(--radius-md);
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-subtle);
+        font-size: 0.75rem;
+        line-height: 1.4;
+      }
+
+      .step-item.active-step {
+        border-color: var(--accent-gold);
+        background: rgba(245, 197, 66, 0.12);
+      }
+
+      .step-num {
+        width: 21px;
+        height: 21px;
+        border-radius: var(--radius-pill);
+        background: var(--bg-input);
+        border: 1px solid var(--border-strong);
+        color: var(--accent-gold);
+        display: grid;
+        place-items: center;
+        font-size: 0.68rem;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .step-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .step-dist {
+        font-size: 0.68rem;
+        color: var(--text-muted);
+      }
+
+      .leaflet-popup-content-wrapper {
+        background: #171a21 !important;
+        color: #f3f4f6 !important;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 14px !important;
+      }
+
+      .leaflet-popup-tip {
+        background: #171a21 !important;
+      }
+
+      @media (max-width: 720px) {
+        .route-body {
+          grid-template-columns: 1fr;
+          grid-template-rows: 1fr 195px;
+        }
+        .steps-panel {
+          border-left: none;
+          border-top: 1px solid var(--border-subtle);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="toolbar">
+        <div class="origin-group">
+          <input
+            type="text"
+            id="originInput"
+            class="pill-input"
+            placeholder="Enter starting town (e.g. Kampala, Hoima) or click My GPS..."
+            autocomplete="off"
+          />
+          <button type="button" class="pill-btn" id="gpsBtn" title="Use my current GPS location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+            <span>My GPS</span>
+          </button>
+          <button type="button" class="pill-btn pill-btn-primary" id="routeBtn">
+            Show Route
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="segmented-pills" id="modePills">
+            <button type="button" class="seg-pill active" data-mode="driving">Driving</button>
+            <button type="button" class="seg-pill" data-mode="foot">Walking</button>
+          </div>
+
+          <div class="segmented-pills" id="basemapPills">
+            <button type="button" class="seg-pill active" data-type="streets">Street Map</button>
+            <button type="button" class="seg-pill" data-type="satellite">Satellite</button>
+            <button type="button" class="seg-pill" data-type="dark">Dark</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="route-body">
+        <div class="map-wrap">
+          <div id="map"></div>
+          <div class="status-pill hidden" id="statusPill">Calculating route...</div>
+
+          <div class="live-nav-banner hidden" id="liveBanner">
+            <div class="live-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+              </svg>
+            </div>
+            <div class="live-nav-info">
+              <div class="live-nav-instruction" id="liveInstruction">Follow route...</div>
+              <div class="live-nav-sub" id="liveSub">Tracking live GPS...</div>
+            </div>
+            <span class="live-nav-badge" id="liveRemaining">--</span>
+          </div>
+        </div>
+
+        <aside class="steps-panel">
+          <div class="summary-bar" id="summaryBar">
+            <div class="summary-placeholder">
+              Click <strong>My GPS</strong> or enter a starting town and click <strong>Show Route</strong> for turn-by-turn directions.
+            </div>
+          </div>
+
+          <div class="nav-controls hidden" id="navControls">
+            <button type="button" class="pill-btn pill-btn-start" id="startBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <span>Start</span>
+            </button>
+            <button type="button" class="pill-btn" id="voiceBtn">Voice: On</button>
+            <button type="button" class="pill-btn" id="demoBtn">Demo</button>
+          </div>
+
+          <ol class="steps-list" id="stepsList"></ol>
+        </aside>
+      </div>
+    </div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script>
+      (function () {
+        "use strict";
+
+        const params = new URLSearchParams(window.location.search);
+        const destLat = parseFloat(params.get("lat")) || 1.778711;
+        const destLng = parseFloat(params.get("lng")) || 31.429552;
+        const stationName = (params.get("name") || "Polling Station").trim();
+        const district = (params.get("district") || "").trim();
+        const parish = (params.get("parish") || "").trim();
+
+        const state = {
+          mode: "driving",
+          mapType: "streets",
+          route: null,
+          isNavigating: false,
+          isDemo: false,
+          voice: true,
+          stepIdx: 0,
+          lastSpoken: -1,
+        };
+
+        const els = {
+          originInput: document.getElementById("originInput"),
+          gpsBtn: document.getElementById("gpsBtn"),
+          routeBtn: document.getElementById("routeBtn"),
+          modePills: document.getElementById("modePills"),
+          basemapPills: document.getElementById("basemapPills"),
+          statusPill: document.getElementById("statusPill"),
+          summaryBar: document.getElementById("summaryBar"),
+          navControls: document.getElementById("navControls"),
+          startBtn: document.getElementById("startBtn"),
+          voiceBtn: document.getElementById("voiceBtn"),
+          demoBtn: document.getElementById("demoBtn"),
+          stepsList: document.getElementById("stepsList"),
+          liveBanner: document.getElementById("liveBanner"),
+          liveInstruction: document.getElementById("liveInstruction"),
+          liveSub: document.getElementById("liveSub"),
+          liveRemaining: document.getElementById("liveRemaining"),
+        };
+
+        const tileLayers = {
+          streets: {
+            url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            maxZoom: 19,
+          },
+          satellite: {
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            maxZoom: 19,
+          },
+          dark: {
+            url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+            maxZoom: 19,
+          },
+        };
+
+        const map = L.map("map", {
+          center: [destLat, destLng],
+          zoom: 15,
+          attributionControl: false,
+        });
+
+        let activeTiles = null;
+        const routeLayer = L.layerGroup().addTo(map);
+        let trackerMarker = null;
+        let accuracyCircle = null;
+        let watchId = null;
+        let demoTimer = null;
+        let demoIdx = 0;
+
+        function setTiles(key) {
+          state.mapType = tileLayers[key] ? key : "streets";
+          if (activeTiles) map.removeLayer(activeTiles);
+          const cfg = tileLayers[state.mapType];
+          activeTiles = L.tileLayer(cfg.url, { maxZoom: cfg.maxZoom }).addTo(map);
+        }
+
+        function escapeHtml(s) {
+          return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        function setStatus(msg) {
+          if (!msg) els.statusPill.classList.add("hidden");
+          else {
+            els.statusPill.textContent = msg;
+            els.statusPill.classList.remove("hidden");
+          }
+        }
+
+        function formatDist(m) {
+          return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+        }
+
+        function formatTime(sec) {
+          const mins = Math.round(sec / 60);
+          if (mins < 60) return `${mins} min`;
+          const hrs = Math.floor(mins / 60);
+          const rem = mins % 60;
+          return rem ? `${hrs} hr ${rem} min` : `${hrs} hr`;
+        }
+
+        function haversine(lat1, lng1, lat2, lng2) {
+          const R = 6371000;
+          const r = (d) => (d * Math.PI) / 180;
+          const dLat = r(lat2 - lat1);
+          const dLng = r(lng2 - lng1);
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(dLng / 2) ** 2;
+          return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function formatStep(step) {
+          const m = step.maneuver || {};
+          const road = step.name ? ` onto <strong>${escapeHtml(step.name)}</strong>` : "";
+          const mod = m.modifier ? ` ${m.modifier}` : "";
+          switch (m.type) {
+            case "depart":
+              return `Head${mod}${road || " toward destination"}`;
+            case "arrive":
+              return `Arrive at <strong>${escapeHtml(stationName)}</strong>`;
+            case "turn":
+              return `Turn${mod}${road}`;
+            case "merge":
+              return `Merge${mod}${road}`;
+            case "roundabout":
+            case "rotary":
+              return `Enter roundabout and exit${road}`;
+            case "fork":
+              return `Keep${mod} at fork${road}`;
+            default:
+              return `Continue${mod}${road || " straight"}`;
+          }
+        }
+
+        function showDestinationPin() {
+          routeLayer.clearLayers();
+          const sub = [parish, district].filter(Boolean).join(", ");
+          const pin = L.circleMarker([destLat, destLng], {
+            radius: 10,
+            color: "#ffffff",
+            weight: 2.5,
+            fillColor: "#f5c542",
+            fillOpacity: 1,
+          })
+            .bindPopup(
+              `<strong>${escapeHtml(stationName)}</strong>${sub ? `<br/>${escapeHtml(sub)}` : ""}`
+            )
+            .addTo(routeLayer);
+          map.setView([destLat, destLng], 15);
+          pin.openPopup();
+        }
+
+        async function resolveOrigin(text) {
+          const t = (text || "").trim();
+          const match = t.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+          if (match) {
+            return { lat: parseFloat(match[1]), lng: parseFloat(match[2]), label: "Your Location" };
+          }
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&countrycodes=ug&limit=1&q=${encodeURIComponent(
+              t
+            )}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (!resp.ok) throw new Error("Unable to look up starting location.");
+          const arr = await resp.json();
+          if (!arr.length) throw new Error(`Could not find "${t}" in Uganda. Try another town or click My GPS.`);
+          return {
+            lat: parseFloat(arr[0].lat),
+            lng: parseFloat(arr[0].lon),
+            label: arr[0].display_name.split(",")[0],
+          };
+        }
+
+        async function buildRoute() {
+          stopNav(true);
+          const originText = els.originInput.value.trim();
+          if (!originText) {
+            showDestinationPin();
+            els.navControls.classList.add("hidden");
+            els.stepsList.innerHTML = "";
+            return;
+          }
+
+          setStatus("Calculating route...");
+          try {
+            const origin = await resolveOrigin(originText);
+            const profile = state.mode === "foot" ? "foot" : "driving";
+            const resp = await fetch(
+              `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
+            );
+            if (!resp.ok) throw new Error("Routing service unavailable.");
+            const json = await resp.json();
+            if (!json.routes || !json.routes.length) throw new Error("No road route found.");
+
+            const rt = json.routes[0];
+            routeLayer.clearLayers();
+
+            L.geoJSON(rt.geometry, {
+              style: { color: "#f5c542", weight: 9, opacity: 0.25 },
+            }).addTo(routeLayer);
+            const line = L.geoJSON(rt.geometry, {
+              style: { color: "#f5c542", weight: 4.5, opacity: 0.96 },
+            }).addTo(routeLayer);
+
+            L.circleMarker([origin.lat, origin.lng], {
+              radius: 8,
+              color: "#ffffff",
+              weight: 2.5,
+              fillColor: "#3b82f6",
+              fillOpacity: 1,
+            })
+              .bindPopup(`<strong>Start:</strong> ${escapeHtml(origin.label)}`)
+              .addTo(routeLayer);
+
+            L.circleMarker([destLat, destLng], {
+              radius: 10,
+              color: "#ffffff",
+              weight: 2.5,
+              fillColor: "#f5c542",
+              fillOpacity: 1,
+            })
+              .bindPopup(`<strong>Destination:</strong> ${escapeHtml(stationName)}`)
+              .addTo(routeLayer);
+
+            map.fitBounds(line.getBounds(), { padding: [40, 40] });
+
+            const steps = (rt.legs && rt.legs[0] && rt.legs[0].steps) || [];
+            const coords = ((rt.geometry && rt.geometry.coordinates) || []).map(([lng, lat]) => ({
+              lat,
+              lng,
+            }));
+            state.route = { steps, coords, distance: rt.distance, duration: rt.duration };
+            state.stepIdx = 0;
+            state.lastSpoken = -1;
+
+            const modeName = profile === "foot" ? "Walking" : "Driving";
+            els.summaryBar.innerHTML = `
+              <div class="metrics-row">
+                <span class="metric-pill metric-time">${formatTime(rt.duration)} (${modeName})</span>
+                <span class="metric-pill metric-dist">${formatDist(rt.distance)}</span>
+              </div>
+            `;
+            els.navControls.classList.remove("hidden");
+
+            els.stepsList.innerHTML = "";
+            steps.forEach((step, idx) => {
+              const li = document.createElement("li");
+              li.className = "step-item";
+              li.dataset.idx = idx;
+              li.innerHTML = `
+                <span class="step-num">${idx + 1}</span>
+                <div class="step-text">
+                  <span>${formatStep(step)}</span>
+                  <span class="step-dist">${formatDist(step.distance)}</span>
+                </div>
+              `;
+              els.stepsList.appendChild(li);
+            });
+          } catch (err) {
+            state.route = null;
+            els.navControls.classList.add("hidden");
+            els.summaryBar.innerHTML = `<div class="summary-placeholder" style="color:#fca5a5;">${escapeHtml(
+              err.message
+            )}</div>`;
+          } finally {
+            setStatus("");
+          }
+        }
+
+        function speak(html) {
+          if (!state.voice || !("speechSynthesis" in window)) return;
+          try {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, "")));
+          } catch (_) {}
+        }
+
+        function updatePosition(lat, lng, acc = 15) {
+          if (!state.route) return;
+          if (!trackerMarker) {
+            accuracyCircle = L.circle([lat, lng], {
+              radius: Math.min(acc, 75),
+              color: "#60a5fa",
+              weight: 1,
+              fillColor: "#60a5fa",
+              fillOpacity: 0.18,
+            }).addTo(map);
+            trackerMarker = L.circleMarker([lat, lng], {
+              radius: 9,
+              color: "#ffffff",
+              weight: 3,
+              fillColor: "#3b82f6",
+              fillOpacity: 1,
+            }).addTo(map);
+          } else {
+            trackerMarker.setLatLng([lat, lng]);
+            accuracyCircle.setLatLng([lat, lng]).setRadius(Math.min(acc, 75));
+          }
+          map.panTo([lat, lng], { animate: true, duration: 0.45 });
+
+          const steps = state.route.steps || [];
+          const distDest = haversine(lat, lng, destLat, destLng);
+
+          while (state.stepIdx < steps.length - 1) {
+            const loc = steps[state.stepIdx + 1]?.maneuver?.location;
+            if (loc && haversine(lat, lng, loc[1], loc[0]) < 45) state.stepIdx++;
+            else break;
+          }
+
+          const cur = steps[state.stepIdx];
+          const nxt = steps[state.stepIdx + 1];
+          const nextDist =
+            nxt?.maneuver?.location
+              ? haversine(lat, lng, nxt.maneuver.location[1], nxt.maneuver.location[0])
+              : distDest;
+
+          const instr =
+            distDest < 35
+              ? `Arrived at <strong>${escapeHtml(stationName)}</strong>`
+              : cur
+              ? formatStep(cur)
+              : `Head toward <strong>${escapeHtml(stationName)}</strong>`;
+
+          els.liveInstruction.innerHTML = instr;
+          els.liveSub.textContent =
+            distDest < 35
+              ? "You have arrived!"
+              : `${state.isDemo ? "Demo Navigation" : "Live GPS"} • Next turn in ${formatDist(nextDist)}`;
+          els.liveRemaining.textContent = `${formatDist(distDest)} left`;
+
+          els.stepsList.querySelectorAll(".step-item").forEach((el) => {
+            const active = Number(el.dataset.idx) === state.stepIdx;
+            el.classList.toggle("active-step", active);
+            if (active) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+
+          if (state.lastSpoken !== state.stepIdx) {
+            state.lastSpoken = state.stepIdx;
+            speak(instr);
+          }
+
+          if (distDest < 35 && state.isDemo) stopNav(false);
+        }
+
+        function syncNavUI() {
+          if (state.isNavigating) {
+            els.startBtn.classList.remove("pill-btn-start");
+            els.startBtn.classList.add("pill-btn-stop");
+            els.startBtn.innerHTML = `<span>Stop</span>`;
+            els.liveBanner.classList.remove("hidden");
+          } else {
+            els.startBtn.classList.remove("pill-btn-stop");
+            els.startBtn.classList.add("pill-btn-start");
+            els.startBtn.innerHTML = `
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <span>Start</span>`;
+            els.liveBanner.classList.add("hidden");
+          }
+          els.demoBtn.textContent = state.isDemo ? "Stop Demo" : "Demo";
+          els.voiceBtn.textContent = state.voice ? "Voice: On" : "Voice: Off";
+        }
+
+        function stopNav(clearDot = true) {
+          if (watchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+          }
+          if (demoTimer !== null) {
+            clearInterval(demoTimer);
+            demoTimer = null;
+          }
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+          if (clearDot && trackerMarker) {
+            map.removeLayer(trackerMarker);
+            map.removeLayer(accuracyCircle);
+            trackerMarker = null;
+            accuracyCircle = null;
+          }
+          state.isNavigating = false;
+          state.isDemo = false;
+          syncNavUI();
+        }
+
+        els.gpsBtn.addEventListener("click", () => {
+          if (!navigator.geolocation) return alert("GPS not supported in this browser.");
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              els.originInput.value = `${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+              buildRoute();
+            },
+            () => alert("Could not get GPS location. Type a starting town instead."),
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
+
+        els.routeBtn.addEventListener("click", buildRoute);
+        els.originInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") buildRoute();
+        });
+
+        els.modePills.addEventListener("click", (e) => {
+          const btn = e.target.closest(".seg-pill");
+          if (!btn) return;
+          state.mode = btn.dataset.mode;
+          els.modePills.querySelectorAll(".seg-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          if (els.originInput.value.trim()) buildRoute();
+        });
+
+        els.basemapPills.addEventListener("click", (e) => {
+          const btn = e.target.closest(".seg-pill");
+          if (!btn) return;
+          setTiles(btn.dataset.type);
+          els.basemapPills.querySelectorAll(".seg-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+
+        els.startBtn.addEventListener("click", () => {
+          if (!state.route) return;
+          if (state.isNavigating && !state.isDemo) return stopNav(true);
+          stopNav(true);
+          if (!navigator.geolocation) return alert("GPS not supported. Try Demo mode.");
+          state.isNavigating = true;
+          state.isDemo = false;
+          state.stepIdx = 0;
+          state.lastSpoken = -1;
+          syncNavUI();
+          map.setZoom(17);
+          els.liveInstruction.textContent = "Acquiring live GPS...";
+          els.liveSub.textContent = "Start moving to follow turn-by-turn directions";
+          watchId = navigator.geolocation.watchPosition(
+            (p) => updatePosition(p.coords.latitude, p.coords.longitude, p.coords.accuracy || 15),
+            (err) => {
+              els.liveSub.textContent = `GPS error (${err.message}). Click Demo to preview.`;
+            },
+            { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+          );
+        });
+
+        els.demoBtn.addEventListener("click", () => {
+          if (!state.route || !state.route.coords.length) return;
+          if (state.isDemo) return stopNav(true);
+          stopNav(true);
+          state.isNavigating = true;
+          state.isDemo = true;
+          state.stepIdx = 0;
+          state.lastSpoken = -1;
+          demoIdx = 0;
+          syncNavUI();
+          map.setZoom(16);
+          const pts = state.route.coords;
+          const stride = Math.max(1, Math.floor(pts.length / 55));
+          const tick = () => {
+            const p = pts[Math.min(demoIdx, pts.length - 1)];
+            updatePosition(p.lat, p.lng, 12);
+            if (demoIdx >= pts.length - 1) return stopNav(false);
+            demoIdx = Math.min(demoIdx + stride, pts.length - 1);
+          };
+          tick();
+          demoTimer = setInterval(tick, 650);
+        });
+
+        els.voiceBtn.addEventListener("click", () => {
+          state.voice = !state.voice;
+          if (!state.voice && "speechSynthesis" in window) window.speechSynthesis.cancel();
+          syncNavUI();
+        });
+
+        setTiles("streets");
+        showDestinationPin();
+      })();
+    </script>
+  </body>
+</html>
